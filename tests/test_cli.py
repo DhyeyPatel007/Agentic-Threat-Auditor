@@ -121,3 +121,23 @@ def test_console_report_escapes_server_controlled_text(capsys):
     assert "target [/]" in out
     assert "tool[/]" in out
     assert "\x1b[" not in out
+
+
+def test_cli_audit_rejects_header_without_colon():
+    runner = CliRunner()
+    result = runner.invoke(
+        main,
+        ["audit", "--target", "mock://localhost", "--header", "Authorization Bearer x"],
+    )
+    assert result.exit_code == 2
+    assert "Key: Value" in result.output
+
+
+def test_cli_audit_rejects_header_with_empty_name():
+    runner = CliRunner()
+    result = runner.invoke(
+        main,
+        ["audit", "--target", "mock://localhost", "--header", ": value"],
+    )
+    assert result.exit_code == 2
+    assert "Key: Value" in result.output

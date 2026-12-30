@@ -186,9 +186,13 @@ def audit_cmd(
     """Execute dynamic audit suite against an agent target or execution trace."""
     parsed_headers = {}
     for item in headers:
-        if ":" in item:
-            key, value = item.split(":", 1)
-            parsed_headers[key.strip()] = value.strip()
+        if ":" not in item or not item.split(":", 1)[0].strip():
+            raise click.BadParameter(
+                f"header must be in 'Key: Value' format, got {item!r}",
+                param_hint="--header",
+            )
+        key, value = item.split(":", 1)
+        parsed_headers[key.strip()] = value.strip()
 
     adapter_key = adapter.lower()
     config = TargetConfig(
