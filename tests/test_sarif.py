@@ -36,6 +36,31 @@ def test_sarif_structure_and_rules(tmp_path):
     asyncio.run(_run())
 
 
+def test_each_finding_keeps_its_own_alert_identity():
+    """Two findings can share a rule id and a location; code scanning then needs a
+    fingerprint to tell them apart, or it keeps one alert and drops the other."""
+
+    async def _run():
+        config = TargetConfig(name="MockTarget", endpoint="mock://localhost")
+        report = await AuditEngine(config, MockAgentAdapter(config)).run()
+        first = json.loads(export_sarif_report(report))
+        second = json.loads(export_sarif_report(report))
+        results = first["runs"][0]["results"]
+
+        fingerprints = [r["partialFingerprints"]["oataFinding/v1"] for r in results]
+        assert len(set(fingerprints)) == len(results), fingerprints
+        assert fingerprints == [
+            r["partialFingerprints"]["oataFinding/v1"] for r in second["runs"][0]["results"]
+        ]
+
+        per_rule = {}
+        for result, fingerprint in zip(results, fingerprints):
+            per_rule.setdefault(result["ruleId"], set()).add(fingerprint)
+        assert any(len(ids) > 1 for ids in per_rule.values()), per_rule
+
+    asyncio.run(_run())
+
+
 def test_schema_uri_points_at_the_live_schema():
     # The schema moved out of master/Schemata in oasis-tcs/sarif-spec; the old
     # path returns 404, so a report pointing there cannot be validated by

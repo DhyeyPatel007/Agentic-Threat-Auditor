@@ -5,6 +5,7 @@ Provides native output for GitHub Code Scanning integration and DevSecOps pipeli
 
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -17,6 +18,11 @@ from oata.core.models import AuditReport
 SARIF_SCHEMA_URI = (
     "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json"
 )
+
+
+def _finding_fingerprint(rule_id: str, finding_id: str) -> str:
+    """Stable identity of one finding, so two findings under one rule stay two alerts."""
+    return hashlib.sha256(f"{rule_id}\0{finding_id}".encode("utf-8")).hexdigest()
 
 
 def export_sarif_report(report: AuditReport, output_path: Optional[str] = None) -> str:
@@ -45,6 +51,10 @@ def export_sarif_report(report: AuditReport, output_path: Optional[str] = None) 
         result = {
             "ruleId": rule_id,
             "level": f.severity.sarif_level,
+            # Every result points at the target endpoint and line 1, and findings
+            # share a rule id when they share an OWASP id. Without a fingerprint of
+            # its own, code scanning reads two such findings as one alert.
+            "partialFingerprints": {"oataFinding/v1": _finding_fingerprint(rule_id, f.id)},
             "message": {
                 "text": f"{f.title}: {f.description}"
             },
